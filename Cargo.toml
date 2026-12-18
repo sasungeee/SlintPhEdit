@@ -1,0 +1,30 @@
+[package]
+name = "slintphedit"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+
+[dependencies]
+slintth-runtime = { path = "../SlintTh/build/sdk/runtime" }
+slint = { version = "=1.18.1", default-features = false, features = ["std","compat-1-2","backend-winit-wayland","renderer-software"] }
+image = { version = "0.25", default-features = false, features = ["png","jpeg","webp","gif","bmp","ico","tiff","pnm","tga","qoi"] }
+ab_glyph = "0.2"
+tempfile = "3"
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+i-slint-backend-winit = "=1.18.1"
+chrono = "0.4"
+
+[build-dependencies]
+slint-build = "=1.18.1"
+
+[patch.crates-io]
+slint = { path = "../SlintTh/build/sdk/slint" }
+i-slint-compiler = { path = "../SlintTh/build/sdk/i-slint-compiler" }
+
+[profile.dev]
+debug = 0
+
+[[bin]]
+name = "slintphedit"
+path = "main.rs"

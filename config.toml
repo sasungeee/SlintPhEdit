@@ -1,0 +1,14 @@
+# SlintPhEdit settings. Restart the editor to apply changes.
+# Tools: pan, pen, highlighter, line, arrow, rectangle, ellipse,
+#        text, number, blur, pixelate, crop
+tool = "pen"
+# Use "accent" for the SlintTh accent or a hex color such as "#FF5252".
+color = "accent"
+size = 3
+fill_shapes = false
+
+# Ctrl+Shift+S creates a new PNG here. Ctrl+S always asks for a path.
+save_directory = "~/Screenshots"
+fullscreen = false
+exit_after_save = false
+exit_after_copy = false

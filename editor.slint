@@ -1,0 +1,233 @@
+// slintth: use SlintTh
+import { LineEdit, SpinBox, Palette, SlintTh, CheckBox } from "std-widgets.slint";
+
+export global EditorTheme {
+    in property <length> radius;
+}
+component Caption inherits Text {
+    color: SlintTh.paint("Window#SlintPhEdit", "foreground", Palette.foreground);
+    vertical-alignment: center;
+    overflow: elide;
+}
+component IconButton inherits Rectangle {
+    in property <image> glyph;
+    in property <bool> active;
+    in property <bool> available: true;
+    in property <string> hint;
+    in-out property <string> hover;
+    callback clicked;
+    width: 34px; height: 34px;
+    accessible-role: button;
+    accessible-label: hint;
+    accessible-action-default => { if available { clicked(); } }
+    border-radius: min(EditorTheme.radius, self.width / 2);
+    background: active ? SlintTh.paint("Button#SlintPhEdit","accent-background",Palette.accent-background)
+        : touch.has-hover ? SlintTh.paint("Button#SlintPhEdit.hover","control-background",Palette.alternate-background) : transparent;
+    opacity: available ? 1 : 0.35;
+    Image {
+        width: 20px; height: 20px; source: root.glyph;
+        colorize: root.active ? SlintTh.paint("Button#SlintPhEdit","accent-foreground",Palette.accent-foreground) : SlintTh.paint("Button#SlintPhEdit","foreground",Palette.foreground);
+    }
+    touch := TouchArea {
+        enabled: root.available;
+        mouse-cursor: pointer;
+        changed has-hover => {
+            if self.has-hover {root.hover = root.hint;}
+            else if root.hover == root.hint {root.hover = "";}
+        }
+        clicked => {root.clicked();}
+    }
+}
+export component Editor inherits Window {
+    title: "SlintPhEdit";
+    property <string> hover;
+    out property <bool> typing: entry.has-focus || thickness.has-focus;
+    public function choose(i:int) {
+        root.action("cancel"); root.message = ""; root.tool = i;
+        if i == 7 {entry.focus();} else {keys.focus();}
+    }
+    preferred-width: 1100px;
+    preferred-height: 740px;
+    background: SlintTh.paint("Window#SlintPhEdit","control-background",Palette.control-background);
+    forward-focus: keys;
+    in property <image> photo;
+    in property <int> iw;
+    in property <int> ih;
+    in property <bool> undoable;
+    in property <bool> redoable;
+    in-out property <int> tool: 1;
+    in-out property <color> ink: SlintTh.paint("Button#SlintPhEdit", "accent-background", Palette.accent-background);
+    in-out property <string> message;
+    in-out property <int> size: 3;
+    in-out property <string> label;
+    in-out property <bool> filled;
+    in-out property <float> zoom: 1;
+    in-out property <bool> auto-fit: true;
+    in-out property <length> dx;
+    in-out property <length> dy;
+    property <float> scale: auto-fit ? max(0.00001,min(4096, min((canvas.width - 24px) / 1px / max(iw,1), (canvas.height - 24px) / 1px / max(ih,1)))) : zoom;
+    property <string> percentage: "100%";
+    changed scale => { percentage = round(scale * 100) + "%"; }
+    callback action(string);
+    callback draw(int, int, int);
+    public function fit() { auto-fit = true; dx = 0px; dy = 0px; }
+    function magnify(f:float, px:length, py:length) {
+        if f == 0 { root.fit(); return; }
+        root.apply-zoom(clamp(root.scale * f, 0.001, 4096),root.scale,px,py);
+    }
+    function apply-zoom(next:float, old:float, px:length, py:length) {
+        root.zoom = next;
+        root.dx = px - (px - root.dx) * next / old;
+        root.dy = py - (py - root.dy) * next / old;
+        root.auto-fit = false;
+    }
+    keys := FocusScope {
+        key-pressed(e) => {
+            if e.text == Key.Escape { root.action("escape"); return accept; }
+            if e.text == Key.F11 { root.action("full"); return accept; }
+            if e.modifiers.control {
+                if e.text == "+" || e.text == "=" { root.magnify(1.25,0px,0px); }
+                else if e.text == "-" { root.magnify(0.8,0px,0px); }
+                else if e.text == "0" {root.fit();}
+                else if e.text == "1" {root.fit(); root.zoom = 1; root.auto-fit = false;}
+                else {return reject;}
+                return accept;
+            }
+            if e.text == Key.Return {root.action("finish"); return accept;}
+            return reject;
+        }
+        VerticalLayout {
+            padding: 6px; spacing: 6px;
+            HorizontalLayout {
+                spacing: 2px;
+                IconButton { glyph: @image-url("icons/open.svg"); hint: "Open (Ctrl+O)"; hover <=> root.hover;  clicked => { root.action("o"); keys.focus(); } }
+                IconButton { glyph: @image-url("icons/undo.svg"); hint: "Undo (Ctrl+Z)"; hover <=> root.hover; available: root.undoable; clicked => { root.action("z"); keys.focus(); } }
+                IconButton { glyph: @image-url("icons/redo.svg"); hint: "Redo (Ctrl+Y)"; hover <=> root.hover; available: root.redoable; clicked => { root.action("y"); keys.focus(); } }
+                Rectangle {horizontal-stretch:1;}
+                for item[i] in [
+                    {glyph: @image-url("icons/pan.svg"), hint: "Pan (V)"},
+                    {glyph: @image-url("icons/pen.svg"), hint: "Pen (P)"},
+                    {glyph: @image-url("icons/highlighter.svg"), hint: "Highlighter (H)"},
+                    {glyph: @image-url("icons/line.svg"), hint: "Line (I)"},
+                    {glyph: @image-url("icons/arrow.svg"), hint: "Arrow (Z)"},
+                    {glyph: @image-url("icons/rectangle.svg"), hint: "Rectangle (R)"},
+                    {glyph: @image-url("icons/ellipse.svg"), hint: "Ellipse (E)"},
+                    {glyph: @image-url("icons/text.svg"), hint: "Text (T)"},
+                    {glyph: @image-url("icons/number.svg"), hint: "Number (M)"},
+                    {glyph: @image-url("icons/blur.svg"), hint: "Blur (U)"},
+                    {glyph: @image-url("icons/pixelate.svg"), hint: "Pixelate (X)"},
+                    {glyph: @image-url("icons/crop.svg"), hint: "Crop (C)"}
+                ]: IconButton {
+                    glyph: item.glyph; hint: item.hint; hover <=> root.hover;
+                    active: root.tool == i; clicked => {root.choose(i);}
+                }
+                Rectangle {horizontal-stretch:1;}
+                IconButton { glyph: @image-url("icons/copy.svg"); hint: "Copy (Ctrl+C)"; hover <=> root.hover;  clicked => { root.action("c"); keys.focus(); } }
+                IconButton { glyph: @image-url("icons/save.svg"); hint: "Save as (Ctrl+S) · Quick save (Ctrl+Shift+S)"; hover <=> root.hover;  clicked => { root.action("s"); keys.focus(); } }
+                IconButton { glyph: @image-url("icons/close.svg"); hint: "Close (Esc)"; hover <=> root.hover;  clicked => { root.action("q"); keys.focus(); } }
+            }
+            HorizontalLayout {
+                canvas := Rectangle {
+                    horizontal-stretch:1; vertical-stretch:1; min-width: 12rem; min-height: 10rem;
+                    background: SlintTh.paint("Window#SlintPhEdit","background",Palette.background);
+                    property <length> corner: min(EditorTheme.radius, self.width / 2, self.height / 2);
+                    border-radius: corner;
+                    clip:true;
+                    property <length> left: (self.width - root.iw * root.scale * 1px)/2 + root.dx;
+                    property <length> top: (self.height - root.ih * root.scale * 1px)/2 + root.dy;
+                    if root.iw > 0 && root.ih > 0: Rectangle {
+                        x: canvas.left - 1px; y: canvas.top - 1px;
+                        width: root.iw * root.scale * 1px + 2px;
+                        height: root.ih * root.scale * 1px + 2px;
+                        border-width: 1px;
+                        border-color: root.background;
+                    }
+                    pic := Image {
+                        source-clip-x: clamp(floor(-canvas.left / 1px / root.scale),0,max(0,root.iw - 1));
+                        source-clip-y: clamp(floor(-canvas.top / 1px / root.scale),0,max(0,root.ih - 1));
+                        source-clip-width: min(root.iw - self.source-clip-x, ceil(canvas.width / 1px / root.scale) + 1);
+                        source-clip-height: min(root.ih - self.source-clip-y, ceil(canvas.height / 1px / root.scale) + 1);
+                        width: self.source-clip-width * root.scale * 1px;
+                        height: self.source-clip-height * root.scale * 1px;
+                        x: canvas.left + self.source-clip-x * root.scale * 1px;
+                        y: canvas.top + self.source-clip-y * root.scale * 1px;
+                        source: root.photo; image-fit: fill;
+                        image-rendering: root.scale > 1 ? ImageRendering.pixelated : ImageRendering.smooth;
+                    }
+                    // Software clipping is rectangular. Cover image corners when zoomed in.
+                    if canvas.corner > 0px: Rectangle {
+                        x: -canvas.corner; y: -canvas.corner;
+                        width: canvas.width + 2 * canvas.corner;
+                        height: canvas.height + 2 * canvas.corner;
+                        border-radius: 2 * canvas.corner;
+                        border-width: canvas.corner;
+                        border-color: root.background;
+                    }
+                    hit := TouchArea {
+                        mouse-cursor: root.tool == 0 || self.pan ? MouseCursor.grab : MouseCursor.crosshair;
+                        property <bool> pan;
+                        property <bool> editing;
+                        property <length> last-x;
+                        property <length> last-y;
+                        function point(phase:int) {
+                            root.draw(phase, floor((self.mouse-x - canvas.left)/1px/root.scale),floor((self.mouse-y - canvas.top)/1px/root.scale));
+                        }
+                        pointer-event(e) => {
+                            if e.kind == PointerEventKind.down {
+                                keys.focus();
+                                if e.button == PointerEventButton.middle || (root.tool == 0 && e.button == PointerEventButton.left) {
+                                    self.pan = true; self.last-x = self.mouse-x; self.last-y = self.mouse-y;
+                                } else if e.button == PointerEventButton.left { self.editing = true; self.point(0); }
+                                else if e.button == PointerEventButton.right {root.action("cancel");self.editing = false;}
+                            } else if e.kind == PointerEventKind.up {
+                                if self.editing && e.button == PointerEventButton.left {self.point(2);self.editing = false;}
+                                self.pan = false;
+                            } else if e.kind == PointerEventKind.cancel {self.pan = false;self.editing = false;root.action("cancel");}
+                        }
+                        moved => {
+                            if self.pan {
+                                root.dx += self.mouse-x - self.last-x; root.dy += self.mouse-y - self.last-y;
+                                self.last-x = self.mouse-x;self.last-y = self.mouse-y;
+                            } else if self.editing {self.point(1);}
+                        }
+                        scroll-event(e) => {
+                            if e.modifiers.control {root.dy += e.delta-y;}
+                            else if e.modifiers.shift {root.dx += e.delta-y + e.delta-x;}
+                            else if e.delta-y != 0px {
+                                root.magnify(e.delta-y > 0px ? 1.2 : 1/1.2,self.mouse-x - self.width/2,self.mouse-y - self.height/2);
+                            }
+                            return accept;
+                        }
+                    }
+                }
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                Rectangle {
+                    width: 30px;
+                    Rectangle {
+                        width: 30px; height: 30px;
+                        y: (thickness.height - self.height) / 2;
+                        border-radius: min(EditorTheme.radius, self.width / 2);
+                        background: root.ink; border-width: 1px; border-color: Palette.border;
+                        TouchArea {mouse-cursor: pointer; clicked => {root.action("color");keys.focus();}}
+                    }
+                }
+                thickness := SpinBox {theme-scope: "SpinBox#SlintPhEdit"; width: 6rem; minimum:1; maximum:512; value <=> root.size;}
+                if root.tool == 5 || root.tool == 6: CheckBox {theme-scope: "CheckBox#SlintPhEdit"; text:"Fill"; checked <=> root.filled;}
+                entry := LineEdit {theme-scope: "LineEdit#SlintPhEdit"; visible: root.tool == 7; width: root.tool == 7 ? min(18rem,root.width * 0.35) : 0px; text <=> root.label; placeholder-text:"Type text, then click the canvas"; accepted => {keys.focus();}}
+                Caption {
+                    horizontal-stretch:1; min-width: 0px; horizontal-alignment:center;
+                    text: root.hover != "" ? root.hover : root.message != "" ? root.message : root.iw + " × " + root.ih;
+                }
+                IconButton { glyph: @image-url("icons/minus.svg"); hint: "Zoom out"; hover <=> root.hover;  clicked => { root.magnify(0.8,0px,0px); keys.focus(); } }
+                Caption {
+                    width: 5rem; horizontal-alignment:center; text: root.percentage;
+                    TouchArea {mouse-cursor:pointer; clicked => {root.fit();root.zoom = 1;root.auto-fit = false;keys.focus();}}
+                }
+                IconButton { glyph: @image-url("icons/plus.svg"); hint: "Zoom in"; hover <=> root.hover;  clicked => { root.magnify(1.25,0px,0px); keys.focus(); } }
+                IconButton { glyph: @image-url("icons/fit.svg"); hint: "Fit (Ctrl+0)"; hover <=> root.hover;  clicked => { root.fit(); keys.focus(); } }
+            }
+        }
+    }
+}
